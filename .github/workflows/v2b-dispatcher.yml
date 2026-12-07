@@ -1,0 +1,68 @@
+# V2b: dispatcher 役のテスト用ワークフロー。CI 末尾から直接 dispatch される
+# 受け取った値をログに出し、対象SHAの ci-status・CI run・PR をAPIで確認する。状態の書き換えはしない
+name: v2b-dispatcher
+run-name: v2b-dispatcher ci_run_id=${{ inputs.ci_run_id }} sha=${{ inputs.target_sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      target_sha:
+        required: true
+      pr_number:
+        required: true
+      ci_run_id:
+        required: true
+permissions:
+  contents: read
+  statuses: read
+  actions: read
+  pull-requests: read
+# 同一 ci_run_id は直列化（後着は先着の完了を待つ）→ 処理済み判定ができる
+concurrency:
+  group: v2b-dispatcher-${{ inputs.ci_run_id }}
+  cancel-in-progress: false
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ inputs.target_sha }}
+      PR: ${{ inputs.pr_number }}
+      CI_RUN: ${{ inputs.ci_run_id }}
+    steps:
+      - name: received
+        run: |
+          echo "received target_sha=$SHA pr_number=$PR ci_run_id=$CI_RUN"
+          echo "dispatcher run_id=${{ github.run_id }} actor=${{ github.actor }} triggering_actor=${{ github.triggering_actor }} event=${{ github.event_name }} ref=${{ github.ref }}"
+      - name: check ci-status of target sha
+        run: |
+          echo "--- combined status for $SHA"
+          gh api "repos/$REPO/commits/$SHA/status" --jq '{state, statuses: [.statuses[] | {context, state, target_url, updated_at}]}'
+          ST=$(gh api "repos/$REPO/commits/$SHA/status" --jq '[.statuses[] | select(.context=="ci-status")][0].state // "none"')
+          echo "ci-status(latest)=$ST"
+          echo "CI_STATUS=$ST" >> "$GITHUB_ENV"
+      - name: check ci run
+        run: |
+          gh api "repos/$REPO/actions/runs/$CI_RUN" --jq '{id, name, head_sha, head_branch, event, status, conclusion, actor: .actor.login, triggering_actor: .triggering_actor.login}'
+          RUN_SHA=$(gh api "repos/$REPO/actions/runs/$CI_RUN" --jq .head_sha)
+          if [ "$RUN_SHA" = "$SHA" ]; then echo "ci run head_sha matches target_sha"; else echo "MISMATCH ci run head_sha=$RUN_SHA"; fi
+      - name: check pr
+        run: |
+          gh api "repos/$REPO/pulls/$PR" --jq '{number, state, head_ref: .head.ref, head_sha: .head.sha}'
+          PR_SHA=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)
+          if [ "$PR_SHA" = "$SHA" ]; then echo "PR head matches target_sha"; else echo "PR head differs (stale?) pr_head=$PR_SHA"; fi
+      - name: duplicate check (same ci_run_id already handled?)
+        run: |
+          TITLE="v2b-dispatcher ci_run_id=$CI_RUN sha=$SHA"
+          gh api "repos/$REPO/actions/workflows/v2b-dispatcher.yml/runs?per_page=50" \
+            --jq "[.workflow_runs[] | select(.display_title==\"$TITLE\") | {id, status, conclusion, created_at}]"
+          PRIOR=$(gh api "repos/$REPO/actions/workflows/v2b-dispatcher.yml/runs?per_page=50" \
+            --jq "[.workflow_runs[] | select(.display_title==\"$TITLE\" and .id != ${{ github.run_id }} and .status==\"completed\" and .conclusion==\"success\")] | length")
+          if [ "$PRIOR" -gt 0 ]; then echo "DUPLICATE: ci_run_id=$CI_RUN already handled by $PRIOR run(s) -> would skip"; else echo "FIRST: ci_run_id=$CI_RUN not handled yet -> would proceed"; fi
+      - name: decision (log only)
+        run: |
+          case "$CI_STATUS" in
+            success) echo "DECISION: ci success -> next stage (review) would start" ;;
+            failure) echo "DECISION: ci failure -> fix stage would start" ;;
+            *) echo "DECISION: ci-status=$CI_STATUS -> wait / no-op" ;;
+          esac

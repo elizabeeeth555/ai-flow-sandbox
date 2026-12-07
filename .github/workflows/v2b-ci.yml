@@ -1,0 +1,79 @@
+# V2b: ci.yml のコピー＋末尾で dispatcher 役へ直接 dispatch する
+# workflow_run を使わず、CI 自身の最後のステップで次工程を起動する方式の検証
+name: v2b-ci
+on:
+  workflow_dispatch:
+    inputs:
+      fail:
+        description: "true で test を失敗させる"
+        type: boolean
+        default: false
+      pr_number:
+        description: "対象PR番号（dispatcher へそのまま渡す）"
+        required: true
+      dispatch_workflow:
+        description: "dispatch 先ワークフロー（失敗試験用に存在しない名前も可）"
+        default: v2b-dispatcher.yml
+      dispatch_ref:
+        description: "dispatch 先 ref（失敗試験用に存在しない ref も可）"
+        default: main
+      order:
+        description: "report-then-dispatch / dispatch-then-report"
+        type: choice
+        options: [report-then-dispatch, dispatch-then-report]
+        default: report-then-dispatch
+      dispatch_count:
+        description: "同じ入力で dispatch する回数（重複試験用）"
+        default: "1"
+permissions:
+  contents: read
+  statuses: write
+  actions: write
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: mark pending
+        run: |
+          gh api -X POST "repos/$REPO/statuses/${{ github.sha }}" \
+            -f state=pending -f context=ci-status \
+            -f target_url="${{ github.server_url }}/$REPO/actions/runs/${{ github.run_id }}"
+      - name: test
+        run: |
+          echo "v2b-ci: ref=${{ github.ref }} sha=${{ github.sha }} run_id=${{ github.run_id }} pr=${{ inputs.pr_number }}"
+          if [ "${{ inputs.fail }}" = "true" ]; then echo "intentional failure"; exit 1; fi
+          echo "ok"
+      - name: report status (before dispatch)
+        if: always() && inputs.order == 'report-then-dispatch'
+        run: |
+          if [ "${{ job.status }}" = "success" ]; then S=success; else S=failure; fi
+          echo "report ci-status=$S"
+          gh api -X POST "repos/$REPO/statuses/${{ github.sha }}" \
+            -f state=$S -f context=ci-status \
+            -f target_url="${{ github.server_url }}/$REPO/actions/runs/${{ github.run_id }}"
+      - name: dispatch next stage
+        if: always()
+        run: |
+          set +e
+          RC_ALL=0
+          for i in $(seq 1 "${{ inputs.dispatch_count }}"); do
+            echo "dispatch #$i -> ${{ inputs.dispatch_workflow }} @ ${{ inputs.dispatch_ref }}"
+            echo "  target_sha=${{ github.sha }} pr_number=${{ inputs.pr_number }} ci_run_id=${{ github.run_id }}"
+            gh workflow run "${{ inputs.dispatch_workflow }}" -R "$REPO" --ref "${{ inputs.dispatch_ref }}" \
+              -f target_sha="${{ github.sha }}" -f pr_number="${{ inputs.pr_number }}" -f ci_run_id="${{ github.run_id }}"
+            RC=$?
+            echo "  gh workflow run exit code: $RC"
+            [ $RC -ne 0 ] && RC_ALL=$RC
+          done
+          exit $RC_ALL
+      - name: report status (after dispatch)
+        if: always() && inputs.order == 'dispatch-then-report'
+        run: |
+          if [ "${{ job.status }}" = "success" ]; then S=success; else S=failure; fi
+          echo "report ci-status=$S"
+          gh api -X POST "repos/$REPO/statuses/${{ github.sha }}" \
+            -f state=$S -f context=ci-status \
+            -f target_url="${{ github.server_url }}/$REPO/actions/runs/${{ github.run_id }}"

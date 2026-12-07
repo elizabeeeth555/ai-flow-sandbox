@@ -1,0 +1,25 @@
+# V2b: GITHUB_TOKEN 起点で v2b-ci を起動する（連鎖の起点を GITHUB_TOKEN にするため）
+name: v2b-start
+on:
+  workflow_dispatch:
+    inputs:
+      ref: { required: true }
+      pr_number: { required: true }
+      fail: { type: boolean, default: false }
+      dispatch_workflow: { default: v2b-dispatcher.yml }
+      dispatch_ref: { default: main }
+      order: { default: report-then-dispatch }
+      dispatch_count: { default: "1" }
+permissions:
+  actions: write
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: |
+          gh workflow run v2b-ci.yml -R "${{ github.repository }}" --ref "${{ inputs.ref }}" \
+            -f fail=${{ inputs.fail }} -f pr_number="${{ inputs.pr_number }}" \
+            -f dispatch_workflow="${{ inputs.dispatch_workflow }}" -f dispatch_ref="${{ inputs.dispatch_ref }}" \
+            -f order="${{ inputs.order }}" -f dispatch_count="${{ inputs.dispatch_count }}"
