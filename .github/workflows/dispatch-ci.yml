@@ -1,0 +1,19 @@
+# V1/V3: GITHUB_TOKEN で既存ブランチに対して ci を再起動する（publish 後の再実行を模す）
+name: dispatch-ci
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        required: true
+      fail:
+        type: boolean
+        default: false
+permissions:
+  actions: write
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: gh workflow run ci.yml -R "${{ github.repository }}" --ref "${{ inputs.ref }}" -f fail=${{ inputs.fail }}
