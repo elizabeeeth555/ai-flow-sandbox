@@ -1,0 +1,20 @@
+# V2: ci の完了で workflow_run が発火するか
+name: on-ci-done
+on:
+  workflow_run:
+    workflows: ["ci"]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "workflow_run fired"
+          echo "ci run id: ${{ github.event.workflow_run.id }}"
+          echo "ci event: ${{ github.event.workflow_run.event }}"
+          echo "ci conclusion: ${{ github.event.workflow_run.conclusion }}"
+          echo "ci head_branch: ${{ github.event.workflow_run.head_branch }}"
+          echo "ci head_sha: ${{ github.event.workflow_run.head_sha }}"
+          echo "ci actor: ${{ github.event.workflow_run.actor.login }} / triggering: ${{ github.event.workflow_run.triggering_actor.login }}"

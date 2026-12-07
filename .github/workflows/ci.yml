@@ -1,0 +1,19 @@
+# V1: workflow_dispatch のみで起動する最小CI（必須チェック名 = ジョブ名 "ci"）
+name: ci
+on:
+  workflow_dispatch:
+    inputs:
+      fail:
+        description: "true で失敗させる"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "ci: ref=${{ github.ref }} sha=${{ github.sha }}"
+          if [ "${{ inputs.fail }}" = "true" ]; then echo "intentional failure"; exit 1; fi
+          echo "ok"

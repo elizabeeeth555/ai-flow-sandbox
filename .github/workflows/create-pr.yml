@@ -1,0 +1,42 @@
+# V1/V3: GITHUB_TOKEN でブランチ＋変更＋PRを作り、gh workflow run で CI を起動する
+name: create-pr
+on:
+  workflow_dispatch:
+    inputs:
+      ci_fail:
+        description: "起動するCIを失敗させるか"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+jobs:
+  create:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: branch + commit + push
+        id: b
+        run: |
+          BR="v1/test-${{ github.run_id }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BR"
+          mkdir -p sandbox-data
+          echo "run ${{ github.run_id }}" > "sandbox-data/${{ github.run_id }}.txt"
+          git add sandbox-data
+          git commit -m "V1: test change (run ${{ github.run_id }})"
+          git push origin "$BR"
+          echo "branch=$BR" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: create PR
+        run: |
+          gh pr create --base main --head "${{ steps.b.outputs.branch }}" \
+            --title "V1: test PR (run ${{ github.run_id }})" \
+            --body "V1/V3 検証用PR。head=${{ steps.b.outputs.sha }}"
+      - name: dispatch CI on the PR branch
+        run: |
+          gh workflow run ci.yml --ref "${{ steps.b.outputs.branch }}" -f fail=${{ inputs.ci_fail }}

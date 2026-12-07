@@ -1,0 +1,25 @@
+# V12: sandbox から ai-flow-core の reusable workflow / composite action / checkout を使う
+name: call-core
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reusable:
+    uses: elizabeeeth555/ai-flow-core/.github/workflows/reusable-hello.yml@main
+    with:
+      message: "from sandbox"
+  composite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: elizabeeeth555/ai-flow-core/.github/actions/hello@main
+        with:
+          message: "from sandbox"
+  checkout-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: elizabeeeth555/ai-flow-core
+          path: core
+      - run: bash core/scripts/hello.sh

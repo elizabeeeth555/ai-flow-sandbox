@@ -1,0 +1,20 @@
+# V3: GITHUB_TOKEN のワークフローから PR をマージする（ブランチ保護下）
+name: merge-pr
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "PR番号"
+        required: true
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: |
+          gh pr view "${{ inputs.pr }}" -R "${{ github.repository }}" --json number,headRefOid,mergeStateStatus,mergeable,statusCheckRollup
+          gh pr merge "${{ inputs.pr }}" -R "${{ github.repository }}" --squash --delete-branch
