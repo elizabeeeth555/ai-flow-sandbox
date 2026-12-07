@@ -40,7 +40,14 @@ jobs:
           gh api "repos/$REPO/commits/$SHA/status" --jq '{state, statuses: [.statuses[] | {context, state, target_url, updated_at}]}'
           ST=$(gh api "repos/$REPO/commits/$SHA/status" --jq '[.statuses[] | select(.context=="ci-status")][0].state // "none"')
           echo "ci-status(latest)=$ST"
-          echo "CI_STATUS=$ST" >> "$GITHUB_ENV"
+          # 同一SHAで別のCI runが後から書き込むと latest は他人の結果になる。
+          # target_url の run ID が ci_run_id と一致する ci-status を履歴から引く
+          OWN=$(gh api "repos/$REPO/commits/$SHA/statuses?per_page=100" \
+            --jq "[.[] | select(.context==\"ci-status\" and (.target_url|endswith(\"/runs/$CI_RUN\")) and .state!=\"pending\")][0].state // \"none\"")
+          LATEST_URL=$(gh api "repos/$REPO/commits/$SHA/status" --jq '[.statuses[] | select(.context=="ci-status")][0].target_url // ""')
+          echo "ci-status(for ci_run_id=$CI_RUN)=$OWN"
+          case "$LATEST_URL" in */runs/$CI_RUN) echo "latest ci-status belongs to this ci_run_id";; *) echo "latest ci-status belongs to ANOTHER run: $LATEST_URL";; esac
+          echo "CI_STATUS=$OWN" >> "$GITHUB_ENV"
       - name: check ci run
         run: |
           gh api "repos/$REPO/actions/runs/$CI_RUN" --jq '{id, name, head_sha, head_branch, event, status, conclusion, actor: .actor.login, triggering_actor: .triggering_actor.login}'
