@@ -1,4 +1,6 @@
-# V1: workflow_dispatch のみで起動する最小CI（必須チェック名 = ジョブ名 "ci"）
+# V1: workflow_dispatch のみで起動する最小CI
+# check run（ジョブ名 "ci"）に加え、コミットステータス "ci-status" を GITHUB_TOKEN で付ける
+# （dispatch起動の check run が必須チェックとして数えられないことへの回避策の検証）
 name: ci
 on:
   workflow_dispatch:
@@ -9,11 +11,27 @@ on:
         default: false
 permissions:
   contents: read
+  statuses: write
 jobs:
   ci:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - run: |
+      - name: mark pending
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/statuses/${{ github.sha }}" \
+            -f state=pending -f context=ci-status \
+            -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+      - name: test
+        run: |
           echo "ci: ref=${{ github.ref }} sha=${{ github.sha }}"
           if [ "${{ inputs.fail }}" = "true" ]; then echo "intentional failure"; exit 1; fi
           echo "ok"
+      - name: report status
+        if: always()
+        run: |
+          if [ "${{ job.status }}" = "success" ]; then S=success; else S=failure; fi
+          gh api -X POST "repos/${{ github.repository }}/statuses/${{ github.sha }}" \
+            -f state=$S -f context=ci-status \
+            -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
