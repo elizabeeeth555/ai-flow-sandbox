@@ -31,3 +31,11 @@
 <!-- impl-status:start -->
 状態：未実装
 <!-- impl-status:end -->
+
+## CALC-006 平均
+
+`stats.average(values)` は、整数のリスト `values` の平均を整数に四捨五入して返す。端数がちょうど 0.5 の場合は 0 から遠い方にする（`2.5` は `3`、`-2.5` は `-3`）。戻り値は `int`。要素がどれだけ大きい整数でも結果は正確であること。空のリストは `ValueError`。
+
+<!-- impl-status:start -->
+状態：未実装
+<!-- impl-status:end -->
