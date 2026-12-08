@@ -61,11 +61,24 @@ jobs:
           trap 'sudo iptables-restore < /tmp/rules.v4; sudo ip6tables-restore < /tmp/rules.v6' EXIT
           sudo iptables -I OUTPUT 1 -o lo -j ACCEPT
           i=2; for ip in $ips; do sudo iptables -I OUTPUT $i -d $ip -p tcp --dport 443 -j ACCEPT; i=$((i+1)); done
+          sudo iptables -I OUTPUT $i -m owner --uid-owner systemd-resolve -j ACCEPT; i=$((i+1))
           sudo iptables -I OUTPUT $i -j REJECT
           sudo ip6tables -I OUTPUT 1 ! -o lo -j REJECT
           echo "[runner, default drop + allowlist]"; bash /tmp/probe.sh
           echo "[undo by runner via sudo]"
           sudo iptables -D OUTPUT $i && echo "  rule removed: example.com http=$(curl -s -o /dev/null -w '%{http_code}' --max-time 8 https://example.com)"
+      - name: F loopback inside the network namespace
+        run: |
+          cat > /tmp/lo.py <<'P'
+          import socket
+          try:
+              s = socket.socket(); s.bind(("127.0.0.1", 0)); s.listen(); c = socket.create_connection(s.getsockname(), 3); print("  localhost ok")
+          except OSError as e:
+              print("  localhost fails:", e)
+          P
+          chmod 644 /tmp/lo.py
+          echo "[lo not brought up]"; sudo unshare --net -- sudo -u sandboxed python3 -I /tmp/lo.py
+          echo "[lo up]"; sudo unshare --net -- sh -c 'ip link set lo up && sudo -u sandboxed python3 -I /tmp/lo.py'
       - name: after
         run: |
           echo "[runner, restored]"; bash /tmp/probe.sh
