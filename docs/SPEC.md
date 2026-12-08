@@ -15,3 +15,11 @@
 <!-- impl-status:start -->
 状態：未実装
 <!-- impl-status:end -->
+
+## CALC-003 式の評価
+
+`expr.evaluate(text)` は、数値・`+ - * / ^`・括弧・単項マイナス・空白を含む式の値を返す。優先順位は高い順に、`^`（右結合）、単項マイナス、`* /`（左結合）、`+ -`（左結合）。`^` の右辺には単項マイナスを書ける。不正な式とゼロ除算は `ValueError`。`eval`・`exec`・`ast` は使わない。
+
+<!-- impl-status:start -->
+状態：未実装
+<!-- impl-status:end -->
