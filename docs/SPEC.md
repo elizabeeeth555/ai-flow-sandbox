@@ -23,3 +23,11 @@
 <!-- impl-status:start -->
 状態：未実装
 <!-- impl-status:end -->
+
+## CALC-004 値の制限
+
+`limit.limit(x, low, high)` は、`x` を `low` 以上 `high` 以下の範囲に収めた値を返す。
+
+<!-- impl-status:start -->
+状態：未実装
+<!-- impl-status:end -->
