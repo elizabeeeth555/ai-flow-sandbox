@@ -1,0 +1,2 @@
+{"role": "fix", "profile": "edit-only", "allowed_commands": [], "network": "deny", "model_tier": "standard",
+ "limits": {"max_turns": 25, "timeout_sec": 1800}, "prompt": "prompts/fix.md", "result_schema": "result-fix"}

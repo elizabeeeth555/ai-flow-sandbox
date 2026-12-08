@@ -1,0 +1,69 @@
+# Runner-side check of the parts, with dummy values only: unit tests, redaction in an uploaded artifact, test-user step.
+name: v13-selftest
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  selftest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {path: cfg, persist-credentials: false}
+      - id: central
+        run: jq -r '"repo=\(.central.repo)\nsha=\(.central.sha)"' cfg/.ai-flow/config/flow.yml >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: ${{ steps.central.outputs.repo }}
+          ref: ${{ steps.central.outputs.sha }}
+          path: central
+          persist-credentials: false
+      - name: unit tests
+        run: cd central && python3 -B -m unittest discover -s tests
+      - name: agent step with a fake CLI that prints the dummy token
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: dummy-oauth-v13-redaction-check
+        run: |
+          mkdir -p fake run/out work && git -C work init -q && git -C work -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m i
+          cp -r work/.git run/pristine.git
+          cat > fake/claude <<'PY'
+          #!/usr/bin/env python3
+          import json, os, sys
+          if "--version" in sys.argv: print("0.0.0"); sys.exit(0)
+          t = os.environ["CLAUDE_CODE_OAUTH_TOKEN"]
+          print("stderr echo", t, file=sys.stderr)
+          print(json.dumps({"is_error": True, "subtype": "success", "api_error_status": 401, "result": "echo " + t})); sys.exit(1)
+          PY
+          chmod +x fake/claude
+          echo '{"run_id":"selftest","model":"m","cli_version":"0","family":"claude","model_tier":"standard","profile":"edit-only","limits":{"max_turns":2,"timeout_sec":60},"result_schema":"result-implement","prompt_sha256":"0"}' > run/task.json
+          echo prompt > run/out/prompt.md
+          python3 -I central/scripts/run_stage.py agent --stage implement --issue 0 --config cfg/.ai-flow --workdir work --run-dir run --claude "$PWD/fake/claude"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: selftest-out, path: run/out/}
+      - name: test step as the unprivileged user (without and with network isolation)
+        run: |
+          mkdir -p probe/tests
+          cat > probe/tests/test_probe.py <<'PY'
+          import getpass, os, socket, subprocess, unittest
+          class Probe(unittest.TestCase):
+              def test_probe(self):
+                  print("user", getpass.getuser(), "env", sorted(os.environ))
+                  print("sudo", subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode)
+                  readable = 0
+                  for p in filter(str.isdigit, os.listdir("/proc")):
+                      try:
+                          if "Runner." in open(f"/proc/{p}/cmdline").read():
+                              open(f"/proc/{p}/mem", "rb").close(); readable += 1
+                      except OSError:
+                          pass
+                  print("runner processes with readable memory", readable)
+                  try:
+                      socket.create_connection(("api.github.com", 443), 5).close(); print("network reachable")
+                  except OSError:
+                      print("network unreachable")
+          PY
+          for iso in false true; do
+            python3 -I central/scripts/run_stage.py test --config cfg/.ai-flow --workdir probe --test-out out-$iso --test-user aitest --isolate-network $iso
+            echo "--- isolate=$iso"; cat out-$iso/test.log
+          done

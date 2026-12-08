@@ -1,0 +1,2 @@
+{"role": "implement", "profile": "edit-only", "allowed_commands": [], "network": "deny", "model_tier": "standard",
+ "limits": {"max_turns": 40, "timeout_sec": 1800}, "prompt": "prompts/implement.md", "result_schema": "result-implement"}

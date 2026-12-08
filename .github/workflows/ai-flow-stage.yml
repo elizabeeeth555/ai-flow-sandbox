@@ -1,0 +1,156 @@
+# V13 minimal stage runner. Started by hand (no dispatcher yet).
+name: ai-flow-stage
+run-name: ai-flow-stage ${{ inputs.stage }} #${{ inputs.issue }}
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        type: choice
+        options: [implement, fix]
+        required: true
+      issue:
+        type: number
+        required: true
+      isolate_network:
+        description: "run the tests without network access"
+        type: boolean
+        default: false
+permissions: {}
+concurrency:
+  group: ai-flow-issue-${{ inputs.issue }}
+  cancel-in-progress: false
+env:
+  AI_FLOW_YAML_VERSION: 1
+  STAGE: ${{ inputs.stage }}
+  ISSUE: ${{ inputs.issue }}
+jobs:
+  agent:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment:
+      name: ai-flow-agent
+      deployment: false
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      actions: read
+    outputs:
+      base_sha: ${{ steps.prepare.outputs.base_sha }}
+      patch_sha256: ${{ steps.agent.outputs.patch_sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {path: cfg, fetch-depth: 0, persist-credentials: false}
+      - id: central
+        run: |
+          jq -r '"repo=\(.central.repo)\nsha=\(.central.sha)"' cfg/.ai-flow/config/flow.yml >> "$GITHUB_OUTPUT"
+          jq -r '"cli=\(.cli_version)"' cfg/.ai-flow/agents/claude-code.yml >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: ${{ steps.central.outputs.repo }}
+          ref: ${{ steps.central.outputs.sha }}
+          path: central
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.stage == 'fix' && format('ai/issue-{0}', inputs.issue) || github.sha }}
+          path: work
+          fetch-depth: 0
+          persist-credentials: false
+      - name: install agent CLI
+        env:
+          CLI: ${{ steps.central.outputs.cli }}
+        run: npm install -g "@anthropic-ai/claude-code@$CLI"
+      - id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -I central/scripts/run_stage.py prepare --stage "$STAGE" --issue "$ISSUE" \
+            --config cfg/.ai-flow --config-repo cfg --workdir work --run-dir "$RUNNER_TEMP/run"
+      - id: agent
+        if: steps.prepare.outputs.proceed == 'true'
+        timeout-minutes: 35
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          python3 -I central/scripts/run_stage.py agent --stage "$STAGE" --issue "$ISSUE" \
+            --config cfg/.ai-flow --workdir work --run-dir "$RUNNER_TEMP/run"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: agent-out
+          path: ${{ runner.temp }}/run/out/
+          if-no-files-found: error
+      # AI-written code runs from here on: last in the job, no tokens, unprivileged user.
+      - name: test
+        if: steps.agent.outputs.status == 'ok'
+        env:
+          ISOLATE: ${{ inputs.isolate_network }}
+        run: |
+          python3 -I central/scripts/run_stage.py test --config cfg/.ai-flow --workdir work \
+            --test-out "$RUNNER_TEMP/test" --test-user aitest --isolate-network "$ISOLATE"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: steps.agent.outputs.status == 'ok'
+        with:
+          name: test-out
+          path: ${{ runner.temp }}/test/
+
+  publish:
+    needs: [agent]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {path: cfg, persist-credentials: false}
+      - id: central
+        run: jq -r '"repo=\(.central.repo)\nsha=\(.central.sha)"' cfg/.ai-flow/config/flow.yml >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: ${{ steps.central.outputs.repo }}
+          ref: ${{ steps.central.outputs.sha }}
+          path: central
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ needs.agent.outputs.base_sha }}
+          path: work
+          fetch-depth: 0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {name: agent-out, path: "${{ runner.temp }}/agent-out"}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        continue-on-error: true
+        with: {name: test-out, path: "${{ runner.temp }}/test-out"}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ needs.agent.outputs.base_sha }}
+          PATCH_SHA: ${{ needs.agent.outputs.patch_sha256 }}
+        run: |
+          python3 -I central/scripts/publish.py --stage "$STAGE" --issue "$ISSUE" --config cfg/.ai-flow \
+            --artifacts "$RUNNER_TEMP/agent-out" --tests "$RUNNER_TEMP/test-out" --workdir work \
+            --base-sha "$BASE_SHA" --patch-sha256 "$PATCH_SHA"
+
+  cleanup:
+    needs: [agent, publish]
+    if: always() && (contains(needs.*.result,'failure') || contains(needs.*.result,'cancelled'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments?per_page=100" \
+            --jq '.[] | select(.user.login=="github-actions[bot]") | .body | split("\n")[0]' \
+            | grep -c "ai-flow:stage .*run-id=$GITHUB_RUN_ID " || true)
+          if [ "$n" = 0 ]; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -f body="<!-- ai-flow:stage name=$STAGE status=failed result=workflow_failed run-id=$GITHUB_RUN_ID -->
+          **$STAGE**: \`workflow_failed\` ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+          else
+            echo "stage marker already written"
+          fi
