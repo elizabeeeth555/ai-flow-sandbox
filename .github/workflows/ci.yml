@@ -1,24 +1,21 @@
-# Tests run without write permission; only the reporting jobs (which never check out the code) write ci-status.
+# Tests run without write permission. ci-status reporting (and waking the dispatcher) is the common
+# reusable workflow of ai-flow-core, pinned by commit SHA; it never checks out the code.
+# Change the SHA and AI_FLOW_CI_VERSION together (and flow.yml ci.version).
 name: ci
 on:
   workflow_dispatch:
 permissions: {}
 env:
-  AI_FLOW_CI_VERSION: 1
+  AI_FLOW_CI_VERSION: 2
 concurrency:
   group: ci-${{ github.sha }}
   cancel-in-progress: false
 jobs:
-  pending:
-    runs-on: ubuntu-24.04
+  start:
     permissions: {statuses: write}
-    steps:
-      - env: {GH_TOKEN: "${{ github.token }}"}
-        run: |
-          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state=pending -f context=ci-status \
-            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-  ci:
-    needs: [pending]
+    uses: elizabeeeth555/ai-flow-core/.github/workflows/ci-start.yml@d8a2fb9112ed02d22d5c0ab41938108d95979d29
+  test:
+    needs: [start]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: {contents: read}
@@ -26,16 +23,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: {persist-credentials: false}
       - run: python3 -B -m unittest discover -s tests -v
-  report:
-    needs: [pending, ci]
+  finish:
+    needs: [start, test]
     if: always()
-    runs-on: ubuntu-24.04
-    permissions: {statuses: write}
-    steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          RESULT: ${{ needs.ci.result }}
-        run: |
-          if [ "$RESULT" = success ]; then s=success; else s=failure; fi
-          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state=$s -f context=ci-status \
-            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+    permissions: {statuses: write, actions: write}
+    uses: elizabeeeth555/ai-flow-core/.github/workflows/ci-finish.yml@d8a2fb9112ed02d22d5c0ab41938108d95979d29
+    with:
+      test_result: ${{ needs.test.result }}

@@ -38,5 +38,11 @@
 最終メッセージの末尾に、次の形の json ブロックを1つだけ付けてください。
 
 ```json
-{"summary": "変更の概要", "spec_status_updated": true}
+{"outcome": "done", "summary": "変更の概要", "spec_status_updated": true}
+```
+
+作業範囲と禁止パスを守る限り完了条件を満たせない場合（テスト同士や、テストと SPEC が矛盾している等）は、無理に合わせず、次の形にしてください。この場合、ファイルの変更は反映されず、人の確認待ちになります。
+
+```json
+{"outcome": "cannot_fix", "summary": "調べた内容", "reason": "直せない理由", "spec_status_updated": false}
 ```

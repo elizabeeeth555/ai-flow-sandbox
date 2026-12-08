@@ -1,4 +1,4 @@
-# V13 minimal stage runner. Started by hand (no dispatcher yet).
+# Stage runner. Started by the dispatcher (ai-flow-entry), always on main. Config is taken at the lock's flow-sha.
 name: ai-flow-stage
 run-name: ai-flow-stage ${{ inputs.stage }} #${{ inputs.issue }}
 on:
@@ -20,7 +20,7 @@ concurrency:
   group: ai-flow-issue-${{ inputs.issue }}
   cancel-in-progress: false
 env:
-  AI_FLOW_YAML_VERSION: 1
+  AI_FLOW_YAML_VERSION: 2
   STAGE: ${{ inputs.stage }}
   ISSUE: ${{ inputs.issue }}
 jobs:
@@ -40,8 +40,18 @@ jobs:
       base_sha: ${{ steps.prepare.outputs.base_sha }}
       patch_sha256: ${{ steps.agent.outputs.patch_sha256 }}
     steps:
+      - id: lock
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          lines=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments?per_page=100" \
+            --jq '.[] | select(.user.login=="github-actions[bot]") | .body | split("\n")[0] | select(startswith("<!-- ai-flow:lock "))')
+          sha=$(sed -n 's/.* flow-sha=\([0-9a-f]\{40\}\) .*/\1/p' <<<"$lines")
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "the issue needs exactly one lock"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "AI_FLOW_SHA=$sha" >> "$GITHUB_ENV"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with: {path: cfg, fetch-depth: 0, persist-credentials: false}
+        with: {ref: "${{ steps.lock.outputs.sha }}", path: cfg, fetch-depth: 0, persist-credentials: false}
       - id: central
         run: |
           jq -r '"repo=\(.central.repo)\nsha=\(.central.sha)"' cfg/.ai-flow/config/flow.yml >> "$GITHUB_OUTPUT"
@@ -54,7 +64,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ inputs.stage == 'fix' && format('ai/issue-{0}', inputs.issue) || github.sha }}
+          ref: ${{ inputs.stage == 'fix' && format('ai/issue-{0}', inputs.issue) || steps.lock.outputs.sha }}
           path: work
           fetch-depth: 0
           persist-credentials: false
@@ -105,8 +115,18 @@ jobs:
       issues: write
       actions: write
     steps:
+      - id: lock
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          lines=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments?per_page=100" \
+            --jq '.[] | select(.user.login=="github-actions[bot]") | .body | split("\n")[0] | select(startswith("<!-- ai-flow:lock "))')
+          sha=$(sed -n 's/.* flow-sha=\([0-9a-f]\{40\}\) .*/\1/p' <<<"$lines")
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "the issue needs exactly one lock"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "AI_FLOW_SHA=$sha" >> "$GITHUB_ENV"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with: {path: cfg, persist-credentials: false}
+        with: {ref: "${{ steps.lock.outputs.sha }}", path: cfg, persist-credentials: false}
       - id: central
         run: jq -r '"repo=\(.central.repo)\nsha=\(.central.sha)"' cfg/.ai-flow/config/flow.yml >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262

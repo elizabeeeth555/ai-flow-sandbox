@@ -1,0 +1,41 @@
+# Thin entry: hands an Issue number to the dispatcher of ai-flow-core (central-sha of main's flow.yml).
+name: ai-flow-entry
+run-name: "ai-flow-entry #${{ inputs.issue }}"
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        type: number
+        required: true
+permissions: {}
+concurrency:
+  group: ai-flow-dispatcher
+  cancel-in-progress: false
+env:
+  AI_FLOW_YAML_VERSION: 2
+jobs:
+  dispatch:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      actions: write
+      pull-requests: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {path: cfg, fetch-depth: 0, persist-credentials: false}
+      - id: central
+        run: jq -r '"repo=\(.central.repo)\nsha=\(.central.sha)"' cfg/.ai-flow/config/flow.yml >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: ${{ steps.central.outputs.repo }}
+          ref: ${{ steps.central.outputs.sha }}
+          path: central
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ inputs.issue }}
+        run: python3 -I central/scripts/dispatcher.py --issue "$ISSUE" --config cfg/.ai-flow --repo-dir cfg
