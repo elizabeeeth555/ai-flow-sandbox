@@ -47,3 +47,11 @@
 <!-- impl-status:start -->
 状態：未実装
 <!-- impl-status:end -->
+
+## CALC-008 べき乗
+
+`calc.power(base, exponent)` は `base` の `exponent` 乗を返す。`exponent` は 0 以上の整数で、それ以外は `ValueError`。`0` の `0` 乗は `1`。
+
+<!-- impl-status:start -->
+状態：未実装
+<!-- impl-status:end -->
