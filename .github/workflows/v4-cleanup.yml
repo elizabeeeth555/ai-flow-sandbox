@@ -5,7 +5,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [timeout, cancel, fail, success]
+        options: [timeout, cancel, fail, success, step-timeout]
         default: timeout
 permissions:
   actions: read
@@ -14,9 +14,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.mode == 'timeout' && 1 || 10 }}
     steps:
-      - run: |
+      - timeout-minutes: ${{ inputs.mode == 'step-timeout' && 1 || 9 }}
+        run: |
           case "${{ inputs.mode }}" in
-            timeout|cancel) sleep 400 ;;
+            timeout|cancel|step-timeout) sleep 400 ;;
             fail) exit 1 ;;
             *) echo ok ;;
           esac
@@ -53,3 +54,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: echo "work=${{ needs.work.result }} mid=${{ needs.mid.result }}"
+  cleanup_alt:
+    needs: [work, mid]
+    if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "alt ran work=${{ needs.work.result }} mid=${{ needs.mid.result }}"
+  cleanup_alt_indirect:
+    needs: [mid]
+    if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "alt indirect ran mid=${{ needs.mid.result }}"
