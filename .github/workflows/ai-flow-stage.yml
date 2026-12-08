@@ -1,6 +1,6 @@
 # Stage runner. Started by the dispatcher (ai-flow-entry), always on main. Config is taken at the lock's flow-sha.
 name: ai-flow-stage
-run-name: ai-flow-stage ${{ inputs.stage }} #${{ inputs.issue }}
+run-name: "ai-flow-stage ${{ inputs.stage }} #${{ inputs.issue }}"
 on:
   workflow_dispatch:
     inputs:
