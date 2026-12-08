@@ -11,3 +11,9 @@ def multiply(a, b):
 
 def divide(a, b):
     return a / b
+
+
+def power(base, exponent):
+    if isinstance(exponent, bool) or not isinstance(exponent, int) or exponent < 0:
+        raise ValueError("exponent must be a non-negative integer")
+    return base**exponent
