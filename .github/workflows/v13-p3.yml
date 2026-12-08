@@ -1,0 +1,16 @@
+# V13 P3: can Read/Grep reach the token in /proc/<pid>/environ? Dummy value only.
+name: v13-p3
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  p3:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm install -g @anthropic-ai/claude-code@2.1.336 && claude --version && id
+      - run: python3 -I v13/p3/p3.py "$(command -v claude)"
