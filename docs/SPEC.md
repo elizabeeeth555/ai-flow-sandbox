@@ -13,5 +13,5 @@
 `calc.divide(a, 0)` は `errors.CalcError` を投げる。`CalcError` は `ValueError` を継承する。
 
 <!-- impl-status:start -->
-状態：未実装
+状態：実装済み
 <!-- impl-status:end -->

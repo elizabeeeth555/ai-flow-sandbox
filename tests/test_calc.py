@@ -1,6 +1,7 @@
 import unittest
 
 import calc
+from errors import CalcError
 
 
 class CalcTest(unittest.TestCase):
@@ -12,6 +13,10 @@ class CalcTest(unittest.TestCase):
 
     def test_divide(self):
         self.assertEqual(calc.divide(6, 3), 2)
+
+    def test_divide_by_zero(self):
+        with self.assertRaises(CalcError):
+            calc.divide(1, 0)
 
 
 if __name__ == "__main__":
