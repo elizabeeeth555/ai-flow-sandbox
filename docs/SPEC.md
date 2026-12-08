@@ -5,7 +5,7 @@
 `calc.subtract(a, b)` は `a - b` を返す。整数と浮動小数点数を扱う。
 
 <!-- impl-status:start -->
-状態：未実装
+状態：実装済み
 <!-- impl-status:end -->
 
 ## CALC-002 ゼロ除算
