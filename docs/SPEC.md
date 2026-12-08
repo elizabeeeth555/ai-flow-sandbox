@@ -39,3 +39,11 @@
 <!-- impl-status:start -->
 状態：未実装
 <!-- impl-status:end -->
+
+## CALC-007 整数の除算
+
+`quotient.divide(a, b)` は、整数 `a` を整数 `b` で割った商と余りを `(q, r)` で返す。商 `q` は 0 の方向へ切り捨て、`r` は `a - b * q`（`divide(7, -2)` は `(-3, 1)`、`divide(-7, 2)` は `(-3, -1)`）。`q` と `r` は `int`。`a`・`b` がどれだけ大きい整数でも結果は正確であること。`b` が 0 のときは `ValueError`。
+
+<!-- impl-status:start -->
+状態：未実装
+<!-- impl-status:end -->
