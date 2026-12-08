@@ -12,4 +12,5 @@ jobs:
         with:
           persist-credentials: false
       - run: npm install -g @anthropic-ai/claude-code@2.1.336 && claude --version
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq socat bubblewrap >/dev/null
       - run: bash v6/inherit.sh
