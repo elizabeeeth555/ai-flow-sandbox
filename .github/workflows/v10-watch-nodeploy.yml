@@ -1,0 +1,20 @@
+name: v10-watch-nodeploy
+run-name: v10 watch (deployment false) ${{ inputs.label }}
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        default: manual
+permissions: {}
+jobs:
+  wait:
+    runs-on: ubuntu-latest
+    environment:
+      name: ai-flow-delay
+      deployment: false
+    steps:
+      - env:
+          DUMMY: ${{ secrets.V10_DUMMY }}
+        run: |
+          echo "woke at $(date -u +%FT%TZ) actor=$GITHUB_ACTOR"
+          echo "env secret length=${#DUMMY}"

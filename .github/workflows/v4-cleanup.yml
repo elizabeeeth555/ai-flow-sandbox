@@ -1,0 +1,55 @@
+name: v4-cleanup
+run-name: v4 ${{ inputs.mode }}
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [timeout, cancel, fail, success]
+        default: timeout
+permissions:
+  actions: read
+jobs:
+  work:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.mode == 'timeout' && 1 || 10 }}
+    steps:
+      - run: |
+          case "${{ inputs.mode }}" in
+            timeout|cancel) sleep 400 ;;
+            fail) exit 1 ;;
+            *) echo ok ;;
+          esac
+  mid:
+    needs: work
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo mid
+  cleanup_direct:
+    needs: [work]
+    if: failure() || cancelled()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "work=${{ needs.work.result }}"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '"api call ok, run status=" + .status'
+  cleanup_chain:
+    needs: [work, mid]
+    if: failure() || cancelled()
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "work=${{ needs.work.result }} mid=${{ needs.mid.result }}"
+  cleanup_indirect:
+    needs: [mid]
+    if: failure() || cancelled()
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "mid=${{ needs.mid.result }}"
+  observe:
+    needs: [work, mid]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "work=${{ needs.work.result }} mid=${{ needs.mid.result }}"

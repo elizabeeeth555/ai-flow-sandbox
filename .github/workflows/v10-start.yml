@@ -1,0 +1,14 @@
+name: v10-start
+on:
+  workflow_dispatch:
+permissions:
+  actions: write
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run v10-watch.yml --repo "$GITHUB_REPOSITORY" --ref main -f label=by-github-token
+          gh workflow run v10-watch-nodeploy.yml --repo "$GITHUB_REPOSITORY" --ref main -f label=by-github-token

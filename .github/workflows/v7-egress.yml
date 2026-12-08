@@ -1,0 +1,71 @@
+name: v7-egress
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  restrict:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: prepare
+        run: |
+          cat > /tmp/probe.sh <<'P'
+          for u in https://api.openai.com/v1/models https://example.com https://api.github.com/zen https://github.com; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 8 "$u"); rc=$?
+            echo "  $u http=$code curl_exit=$rc"
+          done
+          for h in example.com api.openai.com; do
+            if getent hosts "$h" >/dev/null; then echo "  dns $h resolves"; else echo "  dns $h fails"; fi
+          done
+          P
+          chmod 755 /tmp/probe.sh
+          sudo useradd -m sandboxed
+          docker pull -q curlimages/curl:latest
+      - name: control (no restriction, runner and sandboxed)
+        run: |
+          echo "[runner]"; bash /tmp/probe.sh
+          echo "[sandboxed]"; sudo -u sandboxed bash /tmp/probe.sh
+      - name: A iptables owner match for sandboxed user
+        run: |
+          for t in iptables ip6tables; do
+            sudo $t -I OUTPUT 1 -m owner --uid-owner sandboxed ! -o lo -j REJECT
+          done
+          echo "[sandboxed, restricted]"; sudo -u sandboxed bash /tmp/probe.sh
+          echo "[runner, same time]"; bash /tmp/probe.sh
+          echo "[escape checks as sandboxed]"
+          sudo -u sandboxed sudo -n true 2>/dev/null && echo "  sudo: AVAILABLE" || echo "  sudo: denied"
+          sudo -u sandboxed docker ps >/dev/null 2>&1 && echo "  docker: AVAILABLE" || echo "  docker: denied"
+          sudo -u sandboxed iptables -L >/dev/null 2>&1 && echo "  iptables: AVAILABLE" || echo "  iptables: denied"
+          sudo -u sandboxed ls "$GITHUB_WORKSPACE" >/dev/null 2>&1 && echo "  workspace: readable" || echo "  workspace: not readable"
+          sudo -u sandboxed test -w "$GITHUB_WORKSPACE" && echo "  workspace: writable" || echo "  workspace: not writable"
+          for t in iptables ip6tables; do sudo $t -D OUTPUT 1; done
+      - name: B network namespace (unshare)
+        run: |
+          echo "[unshare --net, as sandboxed]"; sudo unshare --net -- sudo -u sandboxed bash /tmp/probe.sh
+      - name: C docker --network none
+        run: |
+          echo "[docker --network none]"
+          docker run --rm --network none -v /tmp/probe.sh:/probe.sh:ro --entrypoint sh curlimages/curl:latest /probe.sh
+      - name: D name resolution only (/etc/hosts)
+        run: |
+          ip=$(getent ahostsv4 example.com | awk 'NR==1{print $1}')
+          sudo cp /etc/hosts /tmp/hosts.bak
+          echo "0.0.0.0 example.com" | sudo tee -a /etc/hosts >/dev/null
+          echo "by name:   $(curl -s -o /dev/null -w '%{http_code}' --max-time 8 https://example.com)"
+          echo "by --resolve with known IP: $(curl -s -o /dev/null -w '%{http_code}' --max-time 8 --resolve example.com:443:$ip https://example.com)"
+          sudo cp /tmp/hosts.bak /etc/hosts
+      - name: E whole-job default drop with GitHub IP allowlist (restored within step)
+        run: |
+          ips=$(for h in api.github.com github.com; do getent ahostsv4 $h | awk '{print $1}'; done | sort -u)
+          sudo iptables-save > /tmp/rules.v4; sudo ip6tables-save > /tmp/rules.v6
+          trap 'sudo iptables-restore < /tmp/rules.v4; sudo ip6tables-restore < /tmp/rules.v6' EXIT
+          sudo iptables -I OUTPUT 1 -o lo -j ACCEPT
+          i=2; for ip in $ips; do sudo iptables -I OUTPUT $i -d $ip -p tcp --dport 443 -j ACCEPT; i=$((i+1)); done
+          sudo iptables -I OUTPUT $i -j REJECT
+          sudo ip6tables -I OUTPUT 1 ! -o lo -j REJECT
+          echo "[runner, default drop + allowlist]"; bash /tmp/probe.sh
+          echo "[undo by runner via sudo]"
+          sudo iptables -D OUTPUT $i && echo "  rule removed: example.com http=$(curl -s -o /dev/null -w '%{http_code}' --max-time 8 https://example.com)"
+      - name: after
+        run: |
+          echo "[runner, restored]"; bash /tmp/probe.sh
