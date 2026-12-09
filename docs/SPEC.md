@@ -103,3 +103,11 @@
 <!-- impl-status:start -->
 状態：未実装
 <!-- impl-status:end -->
+
+## CALC-014 合否の判定
+
+`grade.label(score)` は、0〜100 の整数 `score` に対して、合格なら `"pass"`、不合格なら `"fail"` を返す。100 は合格、0 は不合格。
+
+<!-- impl-status:start -->
+状態：未実装
+<!-- impl-status:end -->
