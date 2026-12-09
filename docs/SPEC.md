@@ -71,3 +71,11 @@
 <!-- impl-status:start -->
 状態：未実装
 <!-- impl-status:end -->
+
+## CALC-012 ロックファイルの版の更新
+
+`locks/` 以下の 5 つのロックファイル（`a.lock`〜`e.lock`）に書かれた全パッケージの版 `1.0.0` を `1.0.1` に更新する。あわせて `versions.py` に定数 `LOCK_VERSION = "1.0.1"` を置く。
+
+<!-- impl-status:start -->
+状態：未実装
+<!-- impl-status:end -->
