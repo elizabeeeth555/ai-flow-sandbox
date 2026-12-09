@@ -2,4 +2,4 @@
 
 
 def answer():
-    return 41
+    return 40
