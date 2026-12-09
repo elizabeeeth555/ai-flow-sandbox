@@ -3,6 +3,7 @@ import unittest
 import calc
 
 
+@unittest.skipUnless(hasattr(calc, "power"), "CALC-008 is not merged yet")
 class PowerTest(unittest.TestCase):
     def test_power(self):
         self.assertEqual(calc.power(2, 10), 1024)

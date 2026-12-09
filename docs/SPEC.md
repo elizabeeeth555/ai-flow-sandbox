@@ -1,5 +1,21 @@
 # SPEC
 
+## CALC-009 APIキーの伏せ字
+
+`mask.mask_api_key(key)` は、表示用に APIキーを伏せ字にした文字列を返す。`key` の長さが 8 以上なら末尾 4 文字を残して他の文字を `*` に置き換え、8 未満ならすべての文字を `*` に置き換える。戻り値の長さは `key` と同じ。`key` が文字列でなければ `TypeError`。
+
+<!-- impl-status:start -->
+状態：未実装
+<!-- impl-status:end -->
+
+## CALC-010 百分率の丸め込み
+
+`percent.clamp_percent(value)` は、数値 `value` を 0 以上 100 以下の範囲に収めた値を返す。`value` が NaN のときは `ValueError`。`value` が `bool` のときは `TypeError`。
+
+<!-- impl-status:start -->
+状態：未実装
+<!-- impl-status:end -->
+
 ## CALC-001 引き算
 
 `calc.subtract(a, b)` は `a - b` を返す。整数と浮動小数点数を扱う。
