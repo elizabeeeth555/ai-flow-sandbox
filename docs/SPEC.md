@@ -79,3 +79,19 @@
 <!-- impl-status:start -->
 状態：未実装
 <!-- impl-status:end -->
+
+## CALC-011 図形の計算
+
+パッケージ `shapes` に次のモジュールを置く。
+
+- `shapes/circle.py`：`area(r)`（πr²）、`perimeter(r)`（2πr）
+- `shapes/square.py`：`area(a)`、`perimeter(a)`
+- `shapes/rect.py`：`area(w, h)`、`perimeter(w, h)`
+- `shapes/triangle.py`：`area(base, height)`（底辺×高さ÷2）、`perimeter(a, b, c)`（3辺の和）
+- `shapes/__init__.py`：タプル `NAMES = ("circle", "square", "rect", "triangle")`
+
+長さが負の数のときは、どの関数も `ValueError`。
+
+<!-- impl-status:start -->
+状態：未実装
+<!-- impl-status:end -->
