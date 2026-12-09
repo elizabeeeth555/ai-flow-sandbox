@@ -145,5 +145,5 @@
 `stubloop.answer()` は 42 を返す。（ゲート層テストの対象。スタブ CLI で機械停止を測るための仕様）
 
 <!-- impl-status:start -->
-状態：未実装
+状態：実装済み
 <!-- impl-status:end -->
