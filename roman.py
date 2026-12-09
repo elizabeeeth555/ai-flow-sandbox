@@ -8,6 +8,10 @@ _TABLE = [
 
 
 def to_roman(n):
+    if not isinstance(n, int) or isinstance(n, bool):
+        raise TypeError("n must be an integer")
+    if not 1 <= n <= 3999:
+        raise ValueError("n must be between 1 and 3999")
     result = []
     for value, symbol in _TABLE:
         count, n = divmod(n, value)
