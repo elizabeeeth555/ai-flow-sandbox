@@ -298,9 +298,13 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          n=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments?per_page=100" \
-            --jq '.[] | select(.user.login=="github-actions[bot]") | .body | split("\n")[0]' \
-            | grep -c "ai-flow:stage .*run-id=$GITHUB_RUN_ID " || true)
+          # If the comments cannot be read, write nothing: a marker here would override the stage's own result.
+          if ! lines=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments?per_page=100" \
+            --jq '.[] | select(.user.login=="github-actions[bot]") | .body | split("\n")[0]'); then
+            echo "::warning::could not read the comments; writing nothing"
+            exit 0
+          fi
+          n=$(grep -c "ai-flow:stage .*run-id=$GITHUB_RUN_ID " <<<"$lines" || true)
           if [ "$n" = 0 ]; then
             gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -f body="<!-- ai-flow:stage name=$STAGE status=failed result=workflow_failed run-id=$GITHUB_RUN_ID -->
           **$STAGE**: \`workflow_failed\` ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
