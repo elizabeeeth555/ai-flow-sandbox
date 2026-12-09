@@ -93,5 +93,5 @@
 長さが負の数のときは、どの関数も `ValueError`。
 
 <!-- impl-status:start -->
-状態：未実装
+状態：実装済み
 <!-- impl-status:end -->
