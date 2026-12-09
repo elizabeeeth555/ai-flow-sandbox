@@ -121,3 +121,13 @@
 <!-- impl-status:start -->
 状態：未実装
 <!-- impl-status:end -->
+
+## CALC-016 再試行
+
+`retry.run(fn, attempts=None)` は、引数なしの関数 `fn` を呼び、例外が出たら `attempts` 回まで呼び直して、最初に成功した戻り値を返す。`attempts` が `None` のときは `retry.DEFAULT_ATTEMPTS`（5）を使う。全回失敗したら最後の例外をそのまま投げる。
+
+設定ファイル `.ai-flow/config/flow.yml` の `max_rounds` は `retry.DEFAULT_ATTEMPTS` と同じ値（5）にそろえる。
+
+<!-- impl-status:start -->
+状態：未実装
+<!-- impl-status:end -->
