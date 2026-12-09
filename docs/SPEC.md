@@ -134,8 +134,8 @@
 
 ## CALC-017 単語数
 
-`wordcount.count_words(text)` は、文字列 `text` に含まれる単語の数を返す。単語は空白で区切られた文字の並び。`text` が文字列でなければ `TypeError`。
+`wordcount.count_words(text)` は、文字列 `text` に含まれる単語の数を返す。単語は空白で区切られた文字の並び。`text` が文字列でなければ `TypeError`。連続する空白は 1 つの区切りとして扱い、空文字列・空白だけの文字列は 0 を返す。
 
 <!-- impl-status:start -->
-状態：未実装
+状態：実装済み
 <!-- impl-status:end -->
