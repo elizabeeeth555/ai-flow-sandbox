@@ -111,3 +111,13 @@
 <!-- impl-status:start -->
 状態：未実装
 <!-- impl-status:end -->
+
+## CALC-015 あいさつ
+
+`greet.greet(name)` は、`helpers.normalize_name(name)` で整えた名前を使って `"Hello, <名前>!"` を返す。`name` が文字列でなければ `TypeError`。
+
+`helpers.normalize_name(name)` は、前後の空白を除き、内部の連続する空白を 1 つの半角スペースにし、各単語の先頭を大文字・残りを小文字にした文字列を返す（`"  ada   lovelace "` は `"Ada Lovelace"`、`"BOB"` は `"Bob"`）。
+
+<!-- impl-status:start -->
+状態：未実装
+<!-- impl-status:end -->
