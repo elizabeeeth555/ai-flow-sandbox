@@ -139,3 +139,11 @@
 <!-- impl-status:start -->
 状態：未実装
 <!-- impl-status:end -->
+
+## CALC-018 スタブ検証用の定数
+
+`stubloop.answer()` は 42 を返す。（ゲート層テストの対象。スタブ CLI で機械停止を測るための仕様）
+
+<!-- impl-status:start -->
+状態：未実装
+<!-- impl-status:end -->

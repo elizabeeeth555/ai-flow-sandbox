@@ -12,6 +12,11 @@ on:
       issue:
         type: number
         required: true
+      agent_stub:
+        description: "sandbox tests only: deterministic stand-in for the agent CLI. Set by the dispatcher from its own input, never from an Issue"
+        type: choice
+        options: [none, scope, forbidden, fail-loop, bad-output, max-turns, max-turns-both, review-needs-fix]
+        default: none
       isolate_network:
         description: "run the tests without network access"
         type: boolean
@@ -94,9 +99,20 @@ jobs:
         timeout-minutes: 35
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          STUB: ${{ inputs.agent_stub }}
         run: |
+          # The stand-in applies only to the stages it was written for (central/scripts/stub_agent.py, pinned by central.sha).
+          extra=()
+          case "$STUB:$STAGE" in
+            scope:implement|scope:fix|forbidden:implement|forbidden:fix|fail-loop:implement|fail-loop:fix|bad-output:implement|bad-output:fix|max-turns:review|max-turns-both:review|review-needs-fix:review)
+              printf '#!/bin/sh\nexec python3 -I "%s/central/scripts/stub_agent.py" "%s" "%s" "$@"\n' "$GITHUB_WORKSPACE" "$STUB" "$STAGE" > "$RUNNER_TEMP/stub-claude"
+              chmod +x "$RUNNER_TEMP/stub-claude"
+              extra=(--claude "$RUNNER_TEMP/stub-claude")
+              echo "::notice::agent stand-in in use: $STUB"
+              ;;
+          esac
           python3 -I central/scripts/run_stage.py agent --stage "$STAGE" --issue "$ISSUE" \
-            --config cfg/.ai-flow --workdir work --run-dir "$RUNNER_TEMP/run"
+            --config cfg/.ai-flow --workdir work --run-dir "$RUNNER_TEMP/run" "${extra[@]}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: agent-out

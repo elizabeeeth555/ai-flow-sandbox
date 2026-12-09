@@ -7,6 +7,11 @@ on:
       issue:
         type: number
         required: true
+      agent_stub:
+        description: "sandbox tests only: run the stages with a deterministic stand-in for the agent CLI (none = the real one)"
+        type: choice
+        options: [none, scope, forbidden, fail-loop, bad-output, max-turns, max-turns-both, review-needs-fix]
+        default: none
 permissions: {}
 concurrency:
   group: ai-flow-dispatcher
@@ -38,4 +43,5 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           ISSUE: ${{ inputs.issue }}
+          AI_FLOW_STUB: ${{ inputs.agent_stub == 'none' && '' || inputs.agent_stub }}
         run: python3 -I central/scripts/dispatcher.py --issue "$ISSUE" --config cfg/.ai-flow --repo-dir cfg
