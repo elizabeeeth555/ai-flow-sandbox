@@ -104,7 +104,7 @@ jobs:
           # The stand-in applies only to the stages it was written for (central/scripts/stub_agent.py, pinned by central.sha).
           extra=()
           case "$STUB:$STAGE" in
-            scope:implement|scope:fix|forbidden:implement|forbidden:fix|fail-loop:implement|fail-loop:fix|bad-output:implement|bad-output:fix|max-turns:review|max-turns-both:review|review-needs-fix:review)
+            scope:implement|scope:fix|forbidden:implement|forbidden:fix|fail-loop:implement|fail-loop:fix|bad-output:implement|bad-output:fix|max-turns:review|max-turns-both:review|review-needs-fix:review|review-needs-fix:implement|review-needs-fix:fix)
               printf '#!/bin/sh\nexec python3 -I "%s/central/scripts/stub_agent.py" "%s" "%s" "$@"\n' "$GITHUB_WORKSPACE" "$STUB" "$STAGE" > "$RUNNER_TEMP/stub-claude"
               chmod +x "$RUNNER_TEMP/stub-claude"
               extra=(--claude "$RUNNER_TEMP/stub-claude")
