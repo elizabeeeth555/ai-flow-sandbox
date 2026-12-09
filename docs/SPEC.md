@@ -101,5 +101,5 @@
 `roman.to_roman(n)` は、整数 `n`（1〜3999）をローマ数字の文字列にして返す（`4` は `IV`、`1994` は `MCMXCIV`）。`n` が整数でなければ `TypeError`、1〜3999 の範囲外なら `ValueError`。
 
 <!-- impl-status:start -->
-状態：未実装
+状態：実装済み
 <!-- impl-status:end -->
