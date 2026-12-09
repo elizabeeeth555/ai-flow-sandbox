@@ -1,0 +1,2 @@
+{"role": "review", "profile": "read-only", "allowed_commands": [], "network": "deny", "model_tier": "standard",
+ "limits": {"max_turns": 15, "timeout_sec": 1800}, "prompt": "prompts/review.md", "result_schema": "result-review"}

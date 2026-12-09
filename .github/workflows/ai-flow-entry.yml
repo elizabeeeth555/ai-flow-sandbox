@@ -12,7 +12,7 @@ concurrency:
   group: ai-flow-dispatcher
   cancel-in-progress: false
 env:
-  AI_FLOW_YAML_VERSION: 2
+  AI_FLOW_YAML_VERSION: 3
 jobs:
   dispatch:
     if: github.ref == 'refs/heads/main'
