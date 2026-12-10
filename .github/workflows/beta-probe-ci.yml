@@ -1,0 +1,54 @@
+# β 方式の検証用（依頼書46）：ダミーの CI。ci.yml と同じ形（start / test / finish）で、現行の報告部品（ci-start / ci-finish）をそのまま使う。
+# mode: success＝成功 / fail＝失敗 / hang＝終わらない（test のタイムアウトで打ち切られる）/ silent＝finish を走らせず ci-status が pending のまま残る
+# 検証用。本番部品ではない。
+name: beta-probe-ci
+run-name: beta-probe-ci ${{ inputs.mode }} ${{ inputs.tag }}
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [success, fail, hang, silent]
+        default: success
+      test_sleep:
+        description: "success/fail の test が待つ秒数（待ち側が複数回ポーリングする状況を作る）"
+        default: "40"
+      test_timeout:
+        description: "test ジョブの timeout-minutes（hang 用）"
+        default: "3"
+      tag:
+        description: "識別用"
+        default: ""
+permissions: {}
+env:
+  AI_FLOW_CI_VERSION: 2
+concurrency:
+  group: beta-probe-ci-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  start:
+    permissions: {statuses: write}
+    uses: elizabeeeth555/ai-flow-core/.github/workflows/ci-start.yml@d8a2fb9112ed02d22d5c0ab41938108d95979d29
+  test:
+    needs: [start]
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ fromJSON(inputs.test_timeout) }}
+    permissions: {}
+    steps:
+      - env:
+          MODE: ${{ inputs.mode }}
+          SLEEP: ${{ inputs.test_sleep }}
+        run: |
+          echo "mode=$MODE sha=$GITHUB_SHA run=$GITHUB_RUN_ID"
+          case "$MODE" in
+            hang) sleep 3600 ;;
+            fail) sleep "$SLEEP"; echo "intentional failure"; exit 1 ;;
+            *)    sleep "$SLEEP"; echo ok ;;
+          esac
+  finish:
+    needs: [start, test]
+    if: always() && inputs.mode != 'silent'
+    permissions: {statuses: write, actions: write}
+    uses: elizabeeeth555/ai-flow-core/.github/workflows/ci-finish.yml@d8a2fb9112ed02d22d5c0ab41938108d95979d29
+    with:
+      test_result: ${{ needs.test.result }}
