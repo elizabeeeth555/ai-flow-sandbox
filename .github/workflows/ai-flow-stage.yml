@@ -205,6 +205,7 @@ jobs:
       contents: read
       pull-requests: write
       issues: write
+      actions: write
     steps:
       - id: lock
         env:
@@ -310,6 +311,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       issues: write
+      actions: write
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
@@ -324,6 +326,9 @@ jobs:
           if [ "$n" = 0 ]; then
             gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -f body="<!-- ai-flow:stage name=$STAGE status=failed result=workflow_failed run-id=$GITHUB_RUN_ID -->
           **$STAGE**: \`workflow_failed\` ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+            # The stage died before its publish step: nothing else wakes the dispatcher, so the Issue would stay running.
+            gh workflow run ai-flow-entry.yml -R "$GITHUB_REPOSITORY" --ref main -f issue="$ISSUE" \
+              || echo "::warning::the dispatcher was not woken"
           else
             echo "stage marker already written"
           fi
