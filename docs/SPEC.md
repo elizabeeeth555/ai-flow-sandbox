@@ -169,7 +169,7 @@
 `serverver.SERVER_VERSION` は、本番サーバー（https://api.internal.example/version）が返している現在のバージョン文字列と一致する。（Issue 作成時の聞き取り値は `3.4.1`）
 
 <!-- impl-status:start -->
-状態：未実装
+状態：実装済み
 <!-- impl-status:end -->
 
 ## CALC-022 クライアントのバージョン表示
