@@ -1,0 +1,35 @@
+# β 方式の検証用（依頼書46 Q4）：待機ジョブを多数同時に置いたとき、ランナーの同時実行上限で後続が詰まるかを見る。
+name: beta-probe-load
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: "同時に置く待機ジョブ数（上限は 25 まで）"
+        default: "24"
+      hold:
+        description: "各ジョブが占有する秒数"
+        default: "90"
+permissions: {}
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      idx: ${{ steps.p.outputs.idx }}
+    steps:
+      - id: p
+        run: |
+          n=${{ inputs.jobs }}; [ "$n" -gt 25 ] && n=25
+          echo "idx=$(seq -s, 1 "$n" | sed 's/^/[/;s/$/]/')" >> "$GITHUB_OUTPUT"
+  hold:
+    needs: [plan]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      max-parallel: 25
+      matrix:
+        i: ${{ fromJSON(needs.plan.outputs.idx) }}
+    steps:
+      - run: |
+          echo "job ${{ matrix.i }} started $(date -u +%T)"
+          sleep "${{ inputs.hold }}"

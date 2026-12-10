@@ -1,0 +1,155 @@
+# β 方式の検証用（依頼書46）：段のジョブ内で CI（beta-probe-ci）の完了を待ち、結論を head SHA と結びつけて読む。
+# 検証用。本番部品（dispatcher・gates・merge）には触れない。段マーカーの代わりにコミットステータス beta-probe-stage を使う（Q6 の再入確認用）。
+name: beta-probe
+run-name: beta-probe ${{ inputs.mode }} ${{ inputs.tag }}
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "対象ブランチ（CI を dispatch する ref）"
+        required: true
+      sha:
+        description: "対象 PR の head SHA"
+        required: true
+      dispatch:
+        description: "true なら先に CI を dispatch する。false なら既存の CI run を探して待つ（レビュー前 CI#1 を publish が起動済みの想定）"
+        type: boolean
+        default: true
+      mode:
+        description: "beta-probe-ci の mode（dispatch=true のときのみ使う）"
+        type: choice
+        options: [success, fail, hang, silent]
+        default: success
+      test_sleep:
+        default: "40"
+      test_timeout:
+        default: "3"
+      poll_interval:
+        description: "ポーリング間隔（秒）"
+        default: "10"
+      max_wait:
+        description: "待ちの上限（秒）。超えたら needs-human 相当の決まった停止に倒す"
+        default: "300"
+      job_timeout:
+        description: "ジョブの timeout-minutes（max_wait より長くする。Q3 のジョブ打ち切り確認では短くする）"
+        default: "10"
+      tag:
+        default: ""
+permissions: {}
+concurrency:
+  group: beta-probe-stage-${{ inputs.sha }}
+  cancel-in-progress: false
+jobs:
+  wait:
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ fromJSON(inputs.job_timeout) }}
+    permissions:
+      contents: read
+      actions: write
+      statuses: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      R: ${{ github.repository }}
+      REF: ${{ inputs.ref }}
+      SHA: ${{ inputs.sha }}
+      CI_WF: beta-probe-ci.yml
+      MARK: beta-probe-stage
+    steps:
+      - name: marker check (re-entry)
+        id: marker
+        run: |
+          # 最新の段マーカー。done なら何もしない（冪等）。それ以外は started を書いて続行
+          last=$(gh api "repos/$R/commits/$SHA/statuses?per_page=100" \
+            --jq '[.[] | select(.context==env.MARK)] | first | [.state, .description] | @tsv' 2>/dev/null || true)
+          echo "last marker: ${last:-<none>}"
+          case "$last" in
+            success*done*|failure*done*) echo "already done -> skip"; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0;;
+          esac
+          gh api -X POST "repos/$R/statuses/$SHA" -f state=pending -f context=$MARK \
+            -f description="stage=wait started run=$GITHUB_RUN_ID" \
+            -f target_url="$GITHUB_SERVER_URL/$R/actions/runs/$GITHUB_RUN_ID" >/dev/null
+          echo "marker: started"
+
+      - name: dispatch CI (optional)
+        id: dispatch
+        if: steps.marker.outputs.skip != 'true' && inputs.dispatch
+        run: |
+          echo "dispatched_at=$(date -u +%FT%TZ)" >> "$GITHUB_OUTPUT"
+          gh workflow run "$CI_WF" -R "$R" --ref "$REF" \
+            -f mode="${{ inputs.mode }}" -f test_sleep="${{ inputs.test_sleep }}" \
+            -f test_timeout="${{ inputs.test_timeout }}" -f tag="${{ inputs.tag }}"
+
+      - name: wait for CI and read the conclusion
+        id: wait
+        if: steps.marker.outputs.skip != 'true'
+        env:
+          DISPATCHED_AT: ${{ steps.dispatch.outputs.dispatched_at }}
+          INTERVAL: ${{ inputs.poll_interval }}
+          MAX_WAIT: ${{ inputs.max_wait }}
+        run: |
+          set -u
+          t0=$(date +%s); polls=0; run_id=""; verdict=""
+          jqsel='[.workflow_runs[] | select(.head_sha==env.SHA and .event=="workflow_dispatch")]
+                 | sort_by(.id) | last // empty'
+          while :; do
+            polls=$((polls+1))
+            run=$(gh api "repos/$R/actions/workflows/$CI_WF/runs?event=workflow_dispatch&head_sha=$SHA&per_page=30" --jq "$jqsel" || true)
+            if [ -n "$run" ]; then
+              c=$(jq -r .created_at <<<"$run")
+              # dispatch した場合は、その後に作られた run だけを対象にする
+              if [ -n "$DISPATCHED_AT" ] && [[ "$c" < "$DISPATCHED_AT" ]]; then run=""; fi
+            fi
+            if [ -n "$run" ]; then
+              run_id=$(jq -r .id <<<"$run"); st=$(jq -r .status <<<"$run")
+              echo "poll#$polls t=$(( $(date +%s)-t0 ))s run=$run_id status=$st"
+              [ "$st" = completed ] && break
+            else
+              echo "poll#$polls t=$(( $(date +%s)-t0 ))s no matching run yet"
+            fi
+            if [ $(( $(date +%s)-t0 )) -ge "$MAX_WAIT" ]; then
+              verdict="timeout"; break
+            fi
+            sleep "$INTERVAL"
+          done
+          waited=$(( $(date +%s)-t0 ))
+          if [ -z "$verdict" ]; then
+            conclusion=$(jq -r .conclusion <<<"$run"); head_sha=$(jq -r .head_sha <<<"$run")
+            head_branch=$(jq -r .head_branch <<<"$run"); ev=$(jq -r .event <<<"$run")
+            # 同じ run の ci-status（target_url が /runs/<id> で終わり pending でないもの）
+            cs=$(gh api "repos/$R/commits/$SHA/statuses?per_page=100" --jq \
+              "[.[] | select(.context==\"ci-status\" and (.target_url|endswith(\"/runs/$run_id\")) and .state!=\"pending\")] | first | .state // \"none\"")
+            echo "RESULT run=$run_id conclusion=$conclusion head_sha=$head_sha head_branch=$head_branch event=$ev ci_status_for_run=$cs"
+            if [ "$head_sha" != "$SHA" ] || [ "$head_branch" != "$REF" ] || [ "$ev" != workflow_dispatch ]; then
+              verdict="mismatch"
+            elif [ "$cs" = none ]; then
+              verdict="ci_unreported"          # run は終わったのに ci-status が確定していない
+            elif [ "$conclusion" = success ] && [ "$cs" = success ]; then verdict="ci_success"
+            elif [ "$conclusion" != success ] && [ "$cs" = failure ]; then verdict="ci_failure"
+            else verdict="disagree"; fi         # run の結論と ci-status が食い違う
+          fi
+          echo "VERDICT=$verdict polls=$polls waited=${waited}s run_id=${run_id:-none} interval=${INTERVAL}s max_wait=${MAX_WAIT}s"
+          echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
+          echo "run_id=$run_id"   >> "$GITHUB_OUTPUT"
+          {
+            echo "### beta-probe"
+            echo "- verdict: **$verdict**"
+            echo "- sha: \`$SHA\` / ci run: ${run_id:-none} / polls: $polls / waited: ${waited}s (interval ${INTERVAL}s, max ${MAX_WAIT}s)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: marker done
+        if: steps.marker.outputs.skip != 'true' && steps.wait.outcome == 'success'
+        run: |
+          v="${{ steps.wait.outputs.verdict }}"
+          case "$v" in ci_success) s=success;; *) s=failure;; esac
+          gh api -X POST "repos/$R/statuses/$SHA" -f state=$s -f context=$MARK \
+            -f description="stage=wait done result=$v ci-run=${{ steps.wait.outputs.run_id }}" \
+            -f target_url="$GITHUB_SERVER_URL/$R/actions/runs/$GITHUB_RUN_ID" >/dev/null
+          echo "marker: done result=$v"
+
+      - name: marker interrupted (cancelled / timed out)
+        if: cancelled()
+        run: |
+          gh api -X POST "repos/$R/statuses/$SHA" -f state=error -f context=$MARK \
+            -f description="stage=wait interrupted run=$GITHUB_RUN_ID" \
+            -f target_url="$GITHUB_SERVER_URL/$R/actions/runs/$GITHUB_RUN_ID" >/dev/null
+          echo "marker: interrupted"
