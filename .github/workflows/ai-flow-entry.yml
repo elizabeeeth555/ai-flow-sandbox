@@ -1,7 +1,12 @@
 # Thin entry: hands an Issue number to the dispatcher of ai-flow-core (central-sha of main's flow.yml).
+# Triggers (design 4.1): issues labeled (flow:start / flow:resume), pull_request closed (ai-generated), workflow_dispatch.
 name: ai-flow-entry
-run-name: "ai-flow-entry #${{ inputs.issue }}"
+run-name: "ai-flow-entry ${{ github.event_name }} #${{ inputs.issue || github.event.issue.number || github.event.pull_request.number }}"
 on:
+  issues:
+    types: [labeled]
+  pull_request_target:  # runs main's copy of this file (github.ref = main); no PR code is checked out
+    types: [closed]
   workflow_dispatch:
     inputs:
       issue:
@@ -14,13 +19,20 @@ on:
         default: none
 permissions: {}
 concurrency:
-  group: ai-flow-dispatcher
+  # irrelevant events get their own group so they cannot displace a pending dispatcher run
+  group: ${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'issues' && (github.event.label.name == 'flow:start' || github.event.label.name == 'flow:resume')) || (github.event_name == 'pull_request_target' && contains(github.event.pull_request.labels.*.name, 'ai-generated'))) && 'ai-flow-dispatcher' || format('ai-flow-ignored-{0}', github.run_id) }}
   cancel-in-progress: false
 env:
   AI_FLOW_YAML_VERSION: 3
 jobs:
   dispatch:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' && (
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'issues' && (github.event.label.name == 'flow:start' || github.event.label.name == 'flow:resume')) ||
+      (github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name == github.repository
+        && startsWith(github.event.pull_request.head.ref, 'ai/issue-')
+        && contains(github.event.pull_request.labels.*.name, 'ai-generated')))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -42,6 +54,10 @@ jobs:
           persist-credentials: false
       - env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE: ${{ inputs.issue }}
+          ISSUE: ${{ inputs.issue || github.event.issue.number || '' }}
+          PR_REF: ${{ github.event.pull_request.head.ref }}
           AI_FLOW_STUB: ${{ inputs.agent_stub == 'none' && '' || inputs.agent_stub }}
-        run: python3 -I central/scripts/dispatcher.py --issue "$ISSUE" --config cfg/.ai-flow --repo-dir cfg
+        run: |
+          if [ -z "$ISSUE" ]; then ISSUE="${PR_REF#ai/issue-}"; fi
+          case "$ISSUE" in ""|*[!0-9]*) echo "no issue number"; exit 1;; esac
+          python3 -I central/scripts/dispatcher.py --issue "$ISSUE" --config cfg/.ai-flow --repo-dir cfg
