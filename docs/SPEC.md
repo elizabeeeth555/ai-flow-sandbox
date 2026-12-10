@@ -147,3 +147,35 @@
 <!-- impl-status:start -->
 状態：未実装
 <!-- impl-status:end -->
+
+## CALC-019 平均
+
+`stats.average(xs)` は、数値のリスト `xs` の算術平均を返す。`xs` が空なら `ValueError`。
+
+<!-- impl-status:start -->
+状態：未実装
+<!-- impl-status:end -->
+
+## CALC-020 ログイン検査
+
+`login.valid_login(name, password)` は、`name` が空でなく、`password` が 8 文字以上のとき `True`、それ以外は `False` を返す。
+
+<!-- impl-status:start -->
+状態：未実装
+<!-- impl-status:end -->
+
+## CALC-021 サーバーのバージョン表示
+
+`serverver.SERVER_VERSION` は、本番サーバー（https://api.internal.example/version）が返している現在のバージョン文字列と一致する。（Issue 作成時の聞き取り値は `3.4.1`）
+
+<!-- impl-status:start -->
+状態：未実装
+<!-- impl-status:end -->
+
+## CALC-022 クライアントのバージョン表示
+
+`clientver.CLIENT_VERSION` は文字列 `"3.4.1"`。本番サーバーが実際に返す値との一致は、人が別途確認する（この仕様の確認範囲外）。
+
+<!-- impl-status:start -->
+状態：未実装
+<!-- impl-status:end -->
