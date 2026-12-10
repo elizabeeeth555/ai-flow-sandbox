@@ -177,5 +177,5 @@
 `clientver.CLIENT_VERSION` は文字列 `"3.4.1"`。本番サーバーが実際に返す値との一致は、人が別途確認する（この仕様の確認範囲外）。
 
 <!-- impl-status:start -->
-状態：未実装
+状態：実装済み
 <!-- impl-status:end -->
