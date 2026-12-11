@@ -1,7 +1,7 @@
 # Thin entry: hands an Issue number to the dispatcher of ai-flow-core (central-sha of main's flow.yml).
 # Triggers (design 4.1): issues labeled (flow:start / flow:resume), pull_request closed (ai-generated), workflow_dispatch.
 name: ai-flow-entry
-run-name: "ai-flow-entry ${{ github.event_name }} #${{ inputs.issue || github.event.issue.number || github.event.pull_request.number }}"
+run-name: "ai-flow-entry ${{ github.event_name }}"
 on:
   issues:
     types: [labeled]
@@ -19,8 +19,8 @@ on:
         default: none
 permissions: {}
 concurrency:
-  # irrelevant events get their own group so they cannot displace a pending dispatcher run
-  group: ${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'issues' && (github.event.label.name == 'flow:start' || github.event.label.name == 'flow:resume')) || (github.event_name == 'pull_request_target' && startsWith(github.event.pull_request.head.ref, 'ai/issue-'))) && 'ai-flow-dispatcher' || format('ai-flow-ignored-{0}', github.run_id) }}
+  # design 4.1: one repo-wide group for dispatcher jobs (the dispatcher re-reads state each run)
+  group: ai-flow-dispatcher
   cancel-in-progress: false
 env:
   AI_FLOW_YAML_VERSION: 3
