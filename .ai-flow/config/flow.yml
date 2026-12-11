@@ -1,5 +1,5 @@
 {
-  "central": {"repo": "elizabeeeth555/ai-flow-core", "sha": "908310e6df45d1ccd9cdc7260c82f91a80484279"},
+  "central": {"repo": "elizabeeeth555/ai-flow-core", "sha": "fa5217cd9c3d820f7ce8816754590ab262723383"},
   "token_expires_on": "2027-12-08",
   "token_min_days_left": 14,
   "ci": {"workflow": "ci.yml", "context": "ci-status", "version": 2},
