@@ -20,7 +20,7 @@ on:
 permissions: {}
 concurrency:
   # irrelevant events get their own group so they cannot displace a pending dispatcher run
-  group: ${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'issues' && (github.event.label.name == 'flow:start' || github.event.label.name == 'flow:resume')) || (github.event_name == 'pull_request_target' && contains(github.event.pull_request.labels.*.name, 'ai-generated'))) && 'ai-flow-dispatcher' || format('ai-flow-ignored-{0}', github.run_id) }}
+  group: ${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'issues' && (github.event.label.name == 'flow:start' || github.event.label.name == 'flow:resume')) || (github.event_name == 'pull_request_target' && startsWith(github.event.pull_request.head.ref, 'ai/issue-'))) && 'ai-flow-dispatcher' || format('ai-flow-ignored-{0}', github.run_id) }}
   cancel-in-progress: false
 env:
   AI_FLOW_YAML_VERSION: 3
