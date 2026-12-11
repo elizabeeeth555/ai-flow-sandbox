@@ -153,7 +153,7 @@
 `stats.average(xs)` は、数値のリスト `xs` の算術平均を返す。`xs` が空なら `ValueError`。
 
 <!-- impl-status:start -->
-状態：未実装
+状態：実装済み
 <!-- impl-status:end -->
 
 ## CALC-020 ログイン検査
