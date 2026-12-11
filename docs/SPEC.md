@@ -161,7 +161,7 @@
 `login.valid_login(name, password)` は、`name` が空でなく、`password` が 8 文字以上のとき `True`、それ以外は `False` を返す。
 
 <!-- impl-status:start -->
-状態：未実装
+状態：実装済み
 <!-- impl-status:end -->
 
 ## CALC-021 サーバーのバージョン表示
