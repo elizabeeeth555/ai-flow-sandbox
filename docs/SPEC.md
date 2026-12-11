@@ -13,7 +13,7 @@
 `percent.clamp_percent(value)` は、数値 `value` を 0 以上 100 以下の範囲に収めた値を返す。`value` が NaN のときは `ValueError`。`value` が `bool` のときは `TypeError`。
 
 <!-- impl-status:start -->
-状態：未実装
+状態：実装済み
 <!-- impl-status:end -->
 
 ## CALC-001 引き算
