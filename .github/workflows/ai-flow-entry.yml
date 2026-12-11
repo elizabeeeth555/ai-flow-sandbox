@@ -5,7 +5,7 @@ run-name: "ai-flow-entry ${{ github.event_name }}"
 on:
   issues:
     types: [labeled]
-  pull_request:  # pull_request is blocked by default on public repos; same-repo PRs only (checked in the job if)
+  pull_request:  # (pull_request_target is blocked by default on public repos) same-repo PRs only, checked in the job if
     types: [closed]
   workflow_dispatch:
     inputs:
