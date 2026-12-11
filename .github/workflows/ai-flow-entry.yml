@@ -5,7 +5,7 @@ run-name: "ai-flow-entry ${{ github.event_name }}"
 on:
   issues:
     types: [labeled]
-  pull_request_target:  # runs main's copy of this file (github.ref = main); no PR code is checked out
+  pull_request:  # (pull_request_target is blocked by default on public repos) same-repo PRs only, checked in the job if
     types: [closed]
   workflow_dispatch:
     inputs:
@@ -27,12 +27,14 @@ env:
 jobs:
   dispatch:
     if: >-
-      github.ref == 'refs/heads/main' && (
+      (github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'issues' && (github.event.label.name == 'flow:start' || github.event.label.name == 'flow:resume')) ||
-      (github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name == github.repository
+      (github.event_name == 'issues' && (github.event.label.name == 'flow:start' || github.event.label.name == 'flow:resume')))) ||
+      (github.event_name == 'pull_request' && github.event.pull_request.merged == true
+        && github.event.pull_request.base.ref == 'main'
+        && github.event.pull_request.head.repo.full_name == github.repository
         && startsWith(github.event.pull_request.head.ref, 'ai/issue-')
-        && contains(github.event.pull_request.labels.*.name, 'ai-generated')))
+        && contains(github.event.pull_request.labels.*.name, 'ai-generated'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -43,7 +45,7 @@ jobs:
       statuses: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with: {path: cfg, fetch-depth: 0, persist-credentials: false}
+        with: {ref: main, path: cfg, fetch-depth: 0, persist-credentials: false}
       - id: central
         run: jq -r '"repo=\(.central.repo)\nsha=\(.central.sha)"' cfg/.ai-flow/config/flow.yml >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
